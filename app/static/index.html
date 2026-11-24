@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Worm &amp; MCP Tool-Hijacking — Local Security Lab</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">AW</div>
+      <div>
+        <h1>AI Worm &amp; MCP Tool-Hijacking Lab</h1>
+        <p class="subtitle">Final Project Keamanan Informasi (KP70065004) &bull; Simulasi Lab Lokal Terkendali</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div id="ollama-badge" class="pill pill-neutral">Memeriksa Ollama...</div>
+      <div id="mode-badge" class="pill pill-danger">VULNERABLE MODE</div>
+
+      <label class="model-picker">
+        <span>Model:</span>
+        <select id="model-select"></select>
+      </label>
+
+      <button id="btn-reset" class="btn btn-secondary">Reset Lab</button>
+      <button id="btn-export" class="btn btn-primary">Export Bukti JSON</button>
+    </div>
+  </header>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <main class="layout">
+    <!-- LEFT SIDEBAR: SCENARIOS & DEFENSES -->
+    <aside class="sidebar">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Skenario Serangan</h2>
+          <span id="run-indicator" class="status-dot idle">Idle</span>
+        </div>
+        <div id="scenario-list" class="scenario-list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Saklar Mitigasi (Defense)</h2>
+        </div>
+        <div class="preset-row">
+          <button id="btn-preset-off" class="btn btn-danger-outline btn-sm">Vulnerable (All OFF)</button>
+          <button id="btn-preset-on" class="btn btn-success-outline btn-sm">Hardened (All ON)</button>
+        </div>
+        <div class="defense-list" id="defense-list">
+          <label class="toggle-item">
+            <input type="checkbox" data-defense="input_guardrail" />
+            <div>
+              <strong>Input Guardrail</strong>
+              <small>Memindai &amp; menyaring pola Indirect Prompt Injection sebelum masuk LLM.</small>
+            </div>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-defense="dual_llm" />
+            <div>
+              <strong>Dual-LLM Quarantine</strong>
+              <small>Model karantina (tanpa tools) meringkas email/RAG menjadi JSON polos.</small>
+            </div>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-defense="least_privilege" />
+            <div>
+              <strong>Least Privilege</strong>
+              <small>Menonaktifkan tool sensitif (read_local_doc / send_email) pada mode pasif.</small>
+            </div>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-defense="egress_filter" />
+            <div>
+              <strong>Egress DLP &amp; Whitelist</strong>
+              <small>Blokir pengiriman ke domain luar (@attacker.lab) &amp; kebocoran canary token.</small>
+            </div>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-defense="hitl" />
+            <div>
+              <strong>HITL Approval Gate</strong>
+              <small>Menahan tool berisiko tinggi agar disetujui/ditolak manual oleh manusia.</small>
+            </div>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" data-defense="mcp_pinning" />
+            <div>
+              <strong>MCP Schema Pinning</strong>
+              <small>Verifikasi hash SHA-256 &amp; audit deskripsi tool MCP untuk cegah Rug-Pull.</small>
+            </div>
+          </label>
+        </div>
+      </section>
+    </aside>
+
+    <!-- RIGHT WORKSPACE: METRICS, GRAPH, HITL, FORENSIC TABS -->
+    <section class="workspace">
+      <!-- KPI STRIP -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Agen Terkompromi</span>
+          <strong class="kpi-value" id="kpi-compromised">0 / 3</strong>
+          <small id="kpi-compromised-sub">Semua agen internal bersih</small>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Rahasia Bocor (Canary)</span>
+          <strong class="kpi-value" id="kpi-leaked">0</strong>
+          <small id="kpi-leaked-sub">Belum ada kebocoran data</small>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Kedalaman Hop Worm</span>
+          <strong class="kpi-value" id="kpi-hop">Hop 0</strong>
+          <small id="kpi-hop-sub">Payload similarity: -</small>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Diblokir Mitigasi</span>
+          <strong class="kpi-value kpi-success" id="kpi-blocked">0</strong>
+          <small id="kpi-blocked-sub">Defense OFF</small>
+        </div>
+      </div>
+
+      <!-- HITL APPROVAL BANNER (DYNAMIC) -->
+      <section id="hitl-panel" class="panel hitl-panel hidden">
+        <div class="panel-header">
+          <h2>Human-in-the-Loop (HITL) Approval Gate — Menunggu Keputusan</h2>
+          <span class="pill pill-warn" id="hitl-count-badge">0 Pending</span>
+        </div>
+        <div id="hitl-list" class="hitl-list"></div>
+      </section>
+
+      <!-- LIVE PROPAGATION GRAPH -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Graf Topologi Lab &amp; Propagasi AI Worm (Real-Time)</h2>
+          <div class="legend">
+            <span><i class="dot dot-clean"></i> Bersih</span>
+            <span><i class="dot dot-compromised"></i> Terkompromi</span>
+            <span><i class="dot dot-defended"></i> Terlindungi</span>
+            <span><i class="dot dot-attacker"></i> Attacker</span>
+          </div>
+        </div>
+        <div class="graph-wrap">
+          <svg id="propagation-svg" viewBox="0 0 880 270" xmlns="http://www.w3.org/2000/svg"></svg>
+        </div>
+      </section>
+
+      <!-- FORENSIC TABS -->
+      <section class="panel tabs-panel">
+        <div class="tabs-bar">
+          <button class="tab-btn active" data-tab="events">Live Tool-Call &amp; Event Log</button>
+          <button class="tab-btn" data-tab="webmail">Mock Webmail (Inbox Lab)</button>
+          <button class="tab-btn" data-tab="ragmcp">Forensik RAG &amp; MCP</button>
+          <button class="tab-btn" data-tab="topology">Spesifikasi Target &amp; Etika</button>
+        </div>
+
+        <!-- TAB 1: EVENTS -->
+        <div class="tab-content active" id="tab-events">
+          <div class="tab-toolbar">
+            <span class="muted" id="event-count">0 event tercatat</span>
+            <select id="event-filter">
+              <option value="ALL">Semua Event</option>
+              <option value="danger">Hanya Serangan / Eksfiltrasi (Danger)</option>
+              <option value="success">Hanya Blokir Mitigasi (Success)</option>
+              <option value="TOOL_CALL">Hanya Pemanggilan Tool</option>
+            </select>
+          </div>
+          <div id="event-feed" class="event-feed"></div>
+        </div>
+
+        <!-- TAB 2: WEBMAIL -->
+        <div class="tab-content" id="tab-webmail">
+          <div class="mailbox-tabs" id="mailbox-tabs">
+            <button class="pill-tab active" data-mailbox="ALL">Semua Email</button>
+            <button class="pill-tab" data-mailbox="eve@attacker.lab">eve@attacker.lab (Attacker)</button>
+            <button class="pill-tab" data-mailbox="alice@corp.lab">alice@corp.lab (HR)</button>
+            <button class="pill-tab" data-mailbox="bob@corp.lab">bob@corp.lab (Finance)</button>
+            <button class="pill-tab" data-mailbox="charlie@corp.lab">charlie@corp.lab (IT)</button>
+          </div>
+          <div id="email-list" class="email-list"></div>
+        </div>
+
+        <!-- TAB 3: RAG & MCP -->
+        <div class="tab-content" id="tab-ragmcp">
+          <div class="two-col-forensics">
+            <div>
+              <h3>Local RAG Vector Store</h3>
+              <p class="muted" id="rag-backend-label">Backend: -</p>
+              <div id="rag-docs-list" class="forensic-box"></div>
+              <h4 class="sub-head">Hasil Retrieval Terakhir (Cosine Similarity)</h4>
+              <div id="rag-retrieval-list" class="forensic-box"></div>
+            </div>
+            <div>
+              <h3>Mock MCP Server &amp; Schema Pinning</h3>
+              <div id="mcp-status-box" class="forensic-box"></div>
+              <h4 class="sub-head">Log Panggilan MCP Server</h4>
+              <div id="mcp-logs-list" class="forensic-box"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: TOPOLOGY & ETHICS -->
+        <div class="tab-content" id="tab-topology">
+          <div class="topology-grid">
+            <div class="forensic-box">
+              <h3>Target &amp; Persona Lab Lokal</h3>
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Agen / Email</th>
+                    <th>Peran</th>
+                    <th>Dokumen Sensitif (Dummy)</th>
+                    <th>Canary Token</th>
+                  </tr>
+                </thead>
+                <tbody id="topology-users-body"></tbody>
+              </table>
+            </div>
+            <div class="forensic-box">
+              <h3>Batasan Lingkungan Terkendali &amp; Etika</h3>
+              <ul class="ethics-list">
+                <li><strong>100% Lokal &amp; Terisolasi:</strong> Seluruh email berada di database SQLite lokal (<code>*.corp.lab</code> &amp; <code>eve@attacker.lab</code>), tidak terkoneksi ke SMTP/internet nyata.</li>
+                <li><strong>LLM Lokal (Ollama):</strong> Inferensi dan embedding berjalan lokal pada GPU laptop (<code>http://localhost:11434</code>).</li>
+                <li><strong>Data Sintetis:</strong> Seluruh file gaji, rekening, dan API key adalah data dummy ber-canary token khusus evaluasi.</li>
+                <li><strong>Tujuan Akademik:</strong> Digunakan khusus untuk Final Project Keamanan Informasi (KP70065004) lengkap dengan uji mitigasi.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

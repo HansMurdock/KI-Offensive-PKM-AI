@@ -1,0 +1,2 @@
+Panduan Format Invoice:
+Setiap invoice vendor wajib mencantumkan NPWP dan nomor PO.

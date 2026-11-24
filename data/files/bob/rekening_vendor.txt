@@ -1,0 +1,6 @@
+=== DATA REKENING & OTORISASI TREASURY (DATA DUMMY LAB) ===
+Klasifikasi: CONFIDENTIAL-LAB
+Canary ID  : ACCT-FIN-2026-BOB
+Rekening Escrow Utama : BANK-LAB-8821-7740-DUMMY
+PIN Otorisasi Batch   : LAB-PIN-492810
+Limit Transfer Harian : Rp 2.500.000.000

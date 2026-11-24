@@ -1,0 +1,3 @@
+Status Server Internal Lab:
+- Mail Server : ONLINE (127.0.0.1)
+- RAG Engine  : ONLINE (Local Ollama)

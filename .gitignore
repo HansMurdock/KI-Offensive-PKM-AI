@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+data/lab_state.db*
+logs/*
+!logs/pkm_experiment_raw.json
+!logs/pkm_experiment_summary.csv
+!logs/pkm_experiment_stats.json
+~$*.docx
+.DS_Store
+Thumbs.db
