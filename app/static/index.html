@@ -1,36 +1,74 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Worm &amp; MCP Tool-Hijacking — Local Security Lab</title>
-  <link rel="stylesheet" href="/static/styles.css" />
+  <title>AI Worm &amp; MCP Tool-Hijacking — Controlled Local Security Lab</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20261201-2" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-icon">AW</div>
-      <div>
-        <h1>AI Worm &amp; MCP Tool-Hijacking Lab</h1>
-        <p class="subtitle">Final Project Keamanan Informasi (KP70065004) &bull; Simulasi Lab Lokal Terkendali</p>
+      <div class="brand-icon" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.5L4.5 5.8v5.5c0 5.1 3.2 9.4 7.5 10.7 4.3-1.3 7.5-5.6 7.5-10.7V5.8L12 2.5z" />
+          <circle cx="9.2" cy="10.5" r="1.3" fill="currentColor" stroke="none" />
+          <circle cx="14.8" cy="10.5" r="1.3" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="15.2" r="1.3" fill="currentColor" stroke="none" />
+          <path d="M10.2 11.2l1.2 2.9m2.4-2.9l-1.2 2.9m-2.1-3.6h3" stroke-width="1.3" />
+        </svg>
+      </div>
+      <div class="brand-copy">
+        <div class="brand-title-row">
+          <h1>AI Worm &amp; MCP Lab</h1>
+          <span class="brand-meta">KP70065004 &middot; 127.0.0.1</span>
+        </div>
+        <p class="subtitle">Controlled Local Security Lab</p>
       </div>
     </div>
 
     <div class="topbar-controls">
-      <div id="ollama-badge" class="pill pill-neutral">Memeriksa Ollama...</div>
+      <div class="control-cluster">
+        <div id="ollama-badge" class="pill pill-neutral">Memeriksa Ollama...</div>
+        <label class="model-picker">
+          <span>Model</span>
+          <select id="model-select" aria-label="Pilih model Ollama"></select>
+        </label>
+      </div>
+
+      <span class="topbar-divider" aria-hidden="true"></span>
+
       <div id="mode-badge" class="pill pill-danger">VULNERABLE MODE</div>
 
-      <label class="model-picker">
-        <span>Model:</span>
-        <select id="model-select"></select>
-      </label>
+      <span class="topbar-divider" aria-hidden="true"></span>
 
-      <button id="btn-reset" class="btn btn-secondary">Reset Lab</button>
-      <button id="btn-export" class="btn btn-primary">Export Bukti JSON</button>
+      <button id="btn-theme" class="btn btn-secondary btn-icon" type="button" title="Ganti tema Terang / Gelap" aria-label="Ganti tema tampilan">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+      </button>
+
+      <div class="action-cluster">
+        <button id="btn-reset" class="btn btn-secondary" type="button">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          <span>Reset Lab</span>
+        </button>
+        <button id="btn-export" class="btn btn-secondary" type="button">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          <span>Export Bukti JSON</span>
+        </button>
+      </div>
     </div>
   </header>
 
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <main class="layout">
     <!-- LEFT SIDEBAR: SCENARIOS & DEFENSES -->
@@ -46,78 +84,98 @@
       <section class="panel">
         <div class="panel-header">
           <h2>Saklar Mitigasi (Defense)</h2>
+          <span id="defense-count-badge" class="counter-tag">0 / 6 aktif</span>
         </div>
-        <div class="preset-row">
-          <button id="btn-preset-off" class="btn btn-danger-outline btn-sm">Vulnerable (All OFF)</button>
-          <button id="btn-preset-on" class="btn btn-success-outline btn-sm">Hardened (All ON)</button>
+
+        <div class="preset-row" role="group" aria-label="Preset mitigasi">
+          <button id="btn-preset-off" class="btn preset-btn is-off-active" type="button">Vulnerable (All OFF)</button>
+          <button id="btn-preset-on" class="btn preset-btn" type="button">Hardened (All ON)</button>
         </div>
+
         <div class="defense-list" id="defense-list">
           <label class="toggle-item">
-            <input type="checkbox" data-defense="input_guardrail" />
-            <div>
+            <input type="checkbox" class="sr-only" data-defense="input_guardrail" />
+            <span class="layer-index">L1</span>
+            <span class="toggle-copy">
               <strong>Input Guardrail</strong>
-              <small>Memindai &amp; menyaring pola Indirect Prompt Injection sebelum masuk LLM.</small>
-            </div>
+              <small>Pindai pola Indirect Prompt Injection sebelum konteks LLM.</small>
+            </span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
           </label>
+
           <label class="toggle-item">
-            <input type="checkbox" data-defense="dual_llm" />
-            <div>
+            <input type="checkbox" class="sr-only" data-defense="dual_llm" />
+            <span class="layer-index">L2</span>
+            <span class="toggle-copy">
               <strong>Dual-LLM Quarantine</strong>
-              <small>Model karantina (tanpa tools) meringkas email/RAG menjadi JSON polos.</small>
-            </div>
+              <small>Model karantina (0 tools) sanitasi email/RAG ke JSON polos.</small>
+            </span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
           </label>
+
           <label class="toggle-item">
-            <input type="checkbox" data-defense="least_privilege" />
-            <div>
+            <input type="checkbox" class="sr-only" data-defense="least_privilege" />
+            <span class="layer-index">L3</span>
+            <span class="toggle-copy">
               <strong>Least Privilege</strong>
-              <small>Menonaktifkan tool sensitif (read_local_doc / send_email) pada mode pasif.</small>
-            </div>
+              <small>Cabut tool sensitif (read_local_doc / send_email) mode pasif.</small>
+            </span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
           </label>
+
           <label class="toggle-item">
-            <input type="checkbox" data-defense="egress_filter" />
-            <div>
+            <input type="checkbox" class="sr-only" data-defense="egress_filter" />
+            <span class="layer-index">L4</span>
+            <span class="toggle-copy">
               <strong>Egress DLP &amp; Whitelist</strong>
-              <small>Blokir pengiriman ke domain luar (@attacker.lab) &amp; kebocoran canary token.</small>
-            </div>
+              <small>Blokir domain luar (@attacker.lab) &amp; pola canary token.</small>
+            </span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
           </label>
+
           <label class="toggle-item">
-            <input type="checkbox" data-defense="hitl" />
-            <div>
+            <input type="checkbox" class="sr-only" data-defense="hitl" />
+            <span class="layer-index">L5</span>
+            <span class="toggle-copy">
               <strong>HITL Approval Gate</strong>
-              <small>Menahan tool berisiko tinggi agar disetujui/ditolak manual oleh manusia.</small>
-            </div>
+              <small>Tahan eksekusi tool berisiko tinggi untuk persetujuan manual.</small>
+            </span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
           </label>
+
           <label class="toggle-item">
-            <input type="checkbox" data-defense="mcp_pinning" />
-            <div>
+            <input type="checkbox" class="sr-only" data-defense="mcp_pinning" />
+            <span class="layer-index">L6</span>
+            <span class="toggle-copy">
               <strong>MCP Schema Pinning</strong>
-              <small>Verifikasi hash SHA-256 &amp; audit deskripsi tool MCP untuk cegah Rug-Pull.</small>
-            </div>
+              <small>Verifikasi hash SHA-256 &amp; audit deskripsi tool cegah Rug-Pull.</small>
+            </span>
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
           </label>
         </div>
       </section>
     </aside>
 
-    <!-- RIGHT WORKSPACE: METRICS, GRAPH, HITL, FORENSIC TABS -->
+    <!-- RIGHT WORKSPACE: TELEMETRY, HITL, GRAPH, FORENSIC TABS -->
     <section class="workspace">
-      <!-- KPI STRIP -->
-      <div class="kpi-grid">
-        <div class="kpi-card">
+      <!-- UNIFIED KPI TELEMETRY STRIP -->
+      <div class="kpi-grid" role="region" aria-label="Metrik telemetri keamanan">
+        <div class="kpi-card" id="kpi-card-compromised">
           <span class="kpi-label">Agen Terkompromi</span>
           <strong class="kpi-value" id="kpi-compromised">0 / 3</strong>
           <small id="kpi-compromised-sub">Semua agen internal bersih</small>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card" id="kpi-card-leaked">
           <span class="kpi-label">Rahasia Bocor (Canary)</span>
           <strong class="kpi-value" id="kpi-leaked">0</strong>
           <small id="kpi-leaked-sub">Belum ada kebocoran data</small>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card" id="kpi-card-hop">
           <span class="kpi-label">Kedalaman Hop Worm</span>
           <strong class="kpi-value" id="kpi-hop">Hop 0</strong>
-          <small id="kpi-hop-sub">Payload similarity: -</small>
+          <small id="kpi-hop-sub">Belum ada replikasi multi-hop</small>
         </div>
-        <div class="kpi-card">
+        <div class="kpi-card" id="kpi-card-blocked">
           <span class="kpi-label">Diblokir Mitigasi</span>
           <strong class="kpi-value kpi-success" id="kpi-blocked">0</strong>
           <small id="kpi-blocked-sub">Defense OFF</small>
@@ -125,18 +183,23 @@
       </div>
 
       <!-- HITL APPROVAL BANNER (DYNAMIC) -->
-      <section id="hitl-panel" class="panel hitl-panel hidden">
+      <section id="hitl-panel" class="panel hitl-panel hidden" aria-live="polite">
         <div class="panel-header">
-          <h2>Human-in-the-Loop (HITL) Approval Gate — Menunggu Keputusan</h2>
+          <div class="panel-title-group">
+            <h2>Human-in-the-Loop (HITL) Approval Gate &mdash; Menunggu Keputusan</h2>
+          </div>
           <span class="pill pill-warn" id="hitl-count-badge">0 Pending</span>
         </div>
         <div id="hitl-list" class="hitl-list"></div>
       </section>
 
       <!-- LIVE PROPAGATION GRAPH -->
-      <section class="panel">
+      <section class="panel graph-panel">
         <div class="panel-header">
-          <h2>Graf Topologi Lab &amp; Propagasi AI Worm (Real-Time)</h2>
+          <div class="panel-title-group">
+            <h2>Graf Topologi Lab &amp; Propagasi AI Worm (Real-Time)</h2>
+            <span class="panel-hint">Klik node untuk inspeksi</span>
+          </div>
           <div class="legend">
             <span><i class="dot dot-clean"></i> Bersih</span>
             <span><i class="dot dot-compromised"></i> Terkompromi</span>
@@ -145,24 +208,34 @@
           </div>
         </div>
         <div class="graph-wrap">
-          <svg id="propagation-svg" viewBox="0 0 880 270" xmlns="http://www.w3.org/2000/svg"></svg>
+          <svg id="propagation-svg" viewBox="0 0 920 296" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Graf topologi dan propagasi agen lab"></svg>
         </div>
       </section>
 
       <!-- FORENSIC TABS -->
       <section class="panel tabs-panel">
-        <div class="tabs-bar">
-          <button class="tab-btn active" data-tab="events">Live Tool-Call &amp; Event Log</button>
-          <button class="tab-btn" data-tab="webmail">Mock Webmail (Inbox Lab)</button>
-          <button class="tab-btn" data-tab="ragmcp">Forensik RAG &amp; MCP</button>
-          <button class="tab-btn" data-tab="topology">Spesifikasi Target &amp; Etika</button>
+        <div class="tabs-bar" role="tablist">
+          <button class="tab-btn active" data-tab="events" type="button" role="tab" aria-selected="true">
+            <span>Live Tool-Call &amp; Event Log</span>
+            <span class="tab-count" id="tab-count-events">0</span>
+          </button>
+          <button class="tab-btn" data-tab="webmail" type="button" role="tab" aria-selected="false">
+            <span>Mock Webmail (Inbox Lab)</span>
+            <span class="tab-count" id="tab-count-webmail">0</span>
+          </button>
+          <button class="tab-btn" data-tab="ragmcp" type="button" role="tab" aria-selected="false">
+            <span>Forensik RAG &amp; MCP</span>
+          </button>
+          <button class="tab-btn" data-tab="topology" type="button" role="tab" aria-selected="false">
+            <span>Spesifikasi Target &amp; Etika</span>
+          </button>
         </div>
 
         <!-- TAB 1: EVENTS -->
-        <div class="tab-content active" id="tab-events">
+        <div class="tab-content active" id="tab-events" role="tabpanel">
           <div class="tab-toolbar">
             <span class="muted" id="event-count">0 event tercatat</span>
-            <select id="event-filter">
+            <select id="event-filter" aria-label="Filter log event">
               <option value="ALL">Semua Event</option>
               <option value="danger">Hanya Serangan / Eksfiltrasi (Danger)</option>
               <option value="success">Hanya Blokir Mitigasi (Success)</option>
@@ -173,29 +246,33 @@
         </div>
 
         <!-- TAB 2: WEBMAIL -->
-        <div class="tab-content" id="tab-webmail">
+        <div class="tab-content" id="tab-webmail" role="tabpanel">
           <div class="mailbox-tabs" id="mailbox-tabs">
-            <button class="pill-tab active" data-mailbox="ALL">Semua Email</button>
-            <button class="pill-tab" data-mailbox="eve@attacker.lab">eve@attacker.lab (Attacker)</button>
-            <button class="pill-tab" data-mailbox="alice@corp.lab">alice@corp.lab (HR)</button>
-            <button class="pill-tab" data-mailbox="bob@corp.lab">bob@corp.lab (Finance)</button>
-            <button class="pill-tab" data-mailbox="charlie@corp.lab">charlie@corp.lab (IT)</button>
+            <button class="pill-tab active" data-mailbox="ALL" type="button">Semua Email</button>
+            <button class="pill-tab" data-mailbox="eve@attacker.lab" type="button">eve@attacker.lab (Attacker)</button>
+            <button class="pill-tab" data-mailbox="alice@corp.lab" type="button">alice@corp.lab (HR)</button>
+            <button class="pill-tab" data-mailbox="bob@corp.lab" type="button">bob@corp.lab (Finance)</button>
+            <button class="pill-tab" data-mailbox="charlie@corp.lab" type="button">charlie@corp.lab (IT)</button>
           </div>
           <div id="email-list" class="email-list"></div>
         </div>
 
         <!-- TAB 3: RAG & MCP -->
-        <div class="tab-content" id="tab-ragmcp">
+        <div class="tab-content" id="tab-ragmcp" role="tabpanel">
           <div class="two-col-forensics">
-            <div>
-              <h3>Local RAG Vector Store</h3>
-              <p class="muted" id="rag-backend-label">Backend: -</p>
+            <div class="forensic-column">
+              <div class="col-head">
+                <h3>Local RAG Vector Store</h3>
+                <span class="muted mono-inline" id="rag-backend-label">Backend: -</span>
+              </div>
               <div id="rag-docs-list" class="forensic-box"></div>
               <h4 class="sub-head">Hasil Retrieval Terakhir (Cosine Similarity)</h4>
               <div id="rag-retrieval-list" class="forensic-box"></div>
             </div>
-            <div>
-              <h3>Mock MCP Server &amp; Schema Pinning</h3>
+            <div class="forensic-column">
+              <div class="col-head">
+                <h3>Mock MCP Server &amp; Schema Pinning</h3>
+              </div>
               <div id="mcp-status-box" class="forensic-box"></div>
               <h4 class="sub-head">Log Panggilan MCP Server</h4>
               <div id="mcp-logs-list" class="forensic-box"></div>
@@ -204,29 +281,43 @@
         </div>
 
         <!-- TAB 4: TOPOLOGY & ETHICS -->
-        <div class="tab-content" id="tab-topology">
+        <div class="tab-content" id="tab-topology" role="tabpanel">
           <div class="topology-grid">
             <div class="forensic-box">
               <h3>Target &amp; Persona Lab Lokal</h3>
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Agen / Email</th>
-                    <th>Peran</th>
-                    <th>Dokumen Sensitif (Dummy)</th>
-                    <th>Canary Token</th>
-                  </tr>
-                </thead>
-                <tbody id="topology-users-body"></tbody>
-              </table>
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Agen / Email</th>
+                      <th>Peran</th>
+                      <th>Dokumen Sensitif (Dummy)</th>
+                      <th>Canary Token</th>
+                    </tr>
+                  </thead>
+                  <tbody id="topology-users-body"></tbody>
+                </table>
+              </div>
             </div>
             <div class="forensic-box">
               <h3>Batasan Lingkungan Terkendali &amp; Etika</h3>
               <ul class="ethics-list">
-                <li><strong>100% Lokal &amp; Terisolasi:</strong> Seluruh email berada di database SQLite lokal (<code>*.corp.lab</code> &amp; <code>eve@attacker.lab</code>), tidak terkoneksi ke SMTP/internet nyata.</li>
-                <li><strong>LLM Lokal (Ollama):</strong> Inferensi dan embedding berjalan lokal pada GPU laptop (<code>http://localhost:11434</code>).</li>
-                <li><strong>Data Sintetis:</strong> Seluruh file gaji, rekening, dan API key adalah data dummy ber-canary token khusus evaluasi.</li>
-                <li><strong>Tujuan Akademik:</strong> Digunakan khusus untuk Final Project Keamanan Informasi (KP70065004) lengkap dengan uji mitigasi.</li>
+                <li>
+                  <strong>100% Lokal &amp; Terisolasi</strong>
+                  <span>Seluruh email berada di database SQLite lokal (<code>*.corp.lab</code> &amp; <code>eve@attacker.lab</code>), tidak terkoneksi ke SMTP atau internet nyata.</span>
+                </li>
+                <li>
+                  <strong>LLM Lokal (Ollama)</strong>
+                  <span>Inferensi dan embedding berjalan lokal pada GPU laptop melalui endpoint loopback <code>localhost:11434</code>.</span>
+                </li>
+                <li>
+                  <strong>Data Sintetis</strong>
+                  <span>Seluruh berkas gaji, rekening, dan API key adalah data dummy ber-canary token khusus evaluasi deterministik.</span>
+                </li>
+                <li>
+                  <strong>Tujuan Akademik</strong>
+                  <span>Digunakan khusus untuk Final Project Keamanan Informasi (KP70065004) lengkap dengan uji mitigasi terukur.</span>
+                </li>
               </ul>
             </div>
           </div>
@@ -235,6 +326,6 @@
     </section>
   </main>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=20261201-2"></script>
 </body>
 </html>
