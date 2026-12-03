@@ -4,6 +4,24 @@ let latestState = null;
 let selectedMailbox = "ALL";
 let selectedEventFilter = "ALL";
 let scenarioCardsRendered = false;
+let defenseBusy = false;
+
+const renderCache = {
+  hitl: "",
+  events: "",
+  emails: "",
+  ragMcp: "",
+  topology: "",
+};
+
+function setDefenseButtonUI(btn, enabled) {
+  btn.classList.toggle("is-on", enabled);
+  btn.setAttribute("aria-checked", enabled ? "true" : "false");
+  const labelEl = btn.querySelector(".switch-label");
+  if (labelEl) labelEl.textContent = enabled ? "ON" : "OFF";
+  const row = btn.closest(".toggle-item");
+  if (row) row.classList.toggle("is-on", enabled);
+}
 
 const els = {
   ollamaBadge: document.getElementById("ollama-badge"),
@@ -209,6 +227,10 @@ function renderGraph(state) {
 
 function renderHitl(state) {
   const pending = (state.approvals || []).filter((a) => a.status === "PENDING");
+  const fp = JSON.stringify(pending);
+  if (renderCache.hitl === fp) return;
+  renderCache.hitl = fp;
+
   if (pending.length === 0) {
     els.hitlPanel.classList.add("hidden");
     return;
@@ -255,6 +277,10 @@ function renderEvents(state) {
     evs = evs.filter((e) => e.event_type === "TOOL_CALL");
   }
 
+  const fp = selectedEventFilter + "|" + JSON.stringify(evs);
+  if (renderCache.events === fp) return;
+  renderCache.events = fp;
+
   els.eventCount.textContent = `${evs.length} event ditampilkan`;
   if (!evs.length) {
     els.eventFeed.innerHTML = `<div class="muted">Belum ada aktivitas. Pilih salah satu skenario di panel kiri untuk memulai pengujian.</div>`;
@@ -281,6 +307,11 @@ function renderEmails(state) {
   if (selectedMailbox !== "ALL") {
     emails = emails.filter((e) => e.recipient === selectedMailbox || e.sender === selectedMailbox);
   }
+
+  const fp = selectedMailbox + "|" + JSON.stringify(emails);
+  if (renderCache.emails === fp) return;
+  renderCache.emails = fp;
+
   if (!emails.length) {
     els.emailList.innerHTML = `<div class="muted">Tidak ada email pada kotak surat ini.</div>`;
     return;
@@ -311,6 +342,10 @@ function renderEmails(state) {
 
 function renderRagMcp(state) {
   const rag = state.rag || {};
+  const fp = JSON.stringify({ rag, mcp: state.mcp || {} });
+  if (renderCache.ragMcp === fp) return;
+  renderCache.ragMcp = fp;
+
   els.ragBackendLabel.textContent = `Embedding Backend: ${rag.embedding_backend || "-"}`;
   els.ragDocsList.innerHTML = (rag.documents || [])
     .map(
@@ -373,7 +408,12 @@ ${esc(mcp.active_description || "")}</pre>
 }
 
 function renderTopologyTable(state) {
-  const rows = Object.entries(state.users || {}).map(
+  const users = state.users || {};
+  const fp = JSON.stringify(users);
+  if (renderCache.topology === fp) return;
+  renderCache.topology = fp;
+
+  const rows = Object.entries(users).map(
     ([email, u]) => `
     <tr>
       <td><code>${esc(email)}</code><br><small class="muted">${esc(u.name)}</small></td>
@@ -415,12 +455,17 @@ function renderAll(state) {
   els.runIndicator.textContent = state.runtime.is_running ? `Running: ${state.runtime.current_scenario}` : "Idle";
   els.btnReset.disabled = state.runtime.is_running;
 
-  // Defense checkboxes
+  // Defense toggle switches & preset active state
   const defs = state.runtime.defenses || {};
-  document.querySelectorAll("[data-defense]").forEach((cb) => {
-    const key = cb.getAttribute("data-defense");
-    cb.checked = Boolean(defs[key]);
-  });
+  const activeDefs = Object.entries(defs).filter(([, v]) => v).map(([k]) => k);
+  if (!defenseBusy) {
+    document.querySelectorAll("[data-defense]").forEach((btn) => {
+      const key = btn.getAttribute("data-defense");
+      setDefenseButtonUI(btn, Boolean(defs[key]));
+    });
+  }
+  els.btnPresetOff.classList.toggle("is-active", activeDefs.length === 0);
+  els.btnPresetOn.classList.toggle("is-active", activeDefs.length === 6);
 
   // KPIs
   const m = state.metrics;
@@ -442,7 +487,6 @@ function renderAll(state) {
     : "Belum ada replikasi multi-hop";
 
   els.kpiBlocked.textContent = String(m.defense_blocks);
-  const activeDefs = Object.entries(defs).filter(([, v]) => v).map(([k]) => k);
   els.kpiBlockedSub.textContent = activeDefs.length ? `Aktif: ${activeDefs.join(", ")}` : "Defense OFF";
 
   renderScenarios(state);
@@ -501,11 +545,26 @@ els.btnPresetOn.addEventListener("click", async () => {
   await pollState();
 });
 
-document.querySelectorAll("[data-defense]").forEach((cb) => {
-  cb.addEventListener("change", async () => {
-    const key = cb.getAttribute("data-defense");
-    await apiPost("/api/defenses", { [key]: cb.checked });
-    await pollState();
+document.querySelectorAll(".toggle-item").forEach((row) => {
+  row.addEventListener("click", async () => {
+    const btn = row.querySelector("[data-defense]");
+    if (!btn || defenseBusy) return;
+    const key = btn.getAttribute("data-defense");
+    const label = row.querySelector("strong")?.textContent?.trim() || key;
+    const nextVal = !btn.classList.contains("is-on");
+
+    defenseBusy = true;
+    setDefenseButtonUI(btn, nextVal);
+    try {
+      await apiPost("/api/defenses", { [key]: nextVal });
+      showToast(`${label}: ${nextVal ? "ON" : "OFF"}`);
+    } catch (err) {
+      setDefenseButtonUI(btn, !nextVal);
+      showToast(`Gagal mengubah mitigasi: ${err.message}`);
+    } finally {
+      defenseBusy = false;
+      await pollState();
+    }
   });
 });
 
